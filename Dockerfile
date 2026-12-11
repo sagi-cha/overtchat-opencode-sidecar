@@ -35,7 +35,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libffi-dev libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd -g 1000 dev && useradd -m -u 1000 -g 1000 -s /bin/bash dev \
+# The node base image already reserves gid 1000 (the "node" user), so reuse
+# it for the group instead of creating a conflicting one.
+RUN groupadd -g 1000 dev 2>/dev/null || true \
+    && useradd -m -u 1000 -g 1000 -s /bin/bash dev \
     && mkdir -p /home/dev/.config/opencode /workspace/.persist \
     && chown -R dev:dev /home/dev /workspace
 
