@@ -25,12 +25,30 @@ if [ "$#" -gt 0 ]; then
 fi
 
 config="$OVERTCHAT_CONNECTOR_CONFIG"
+server_url=${OVERTCHAT_SERVER_URL:-}
+pair_code=${OVERTCHAT_PAIR_CODE:-}
+
+pair_args=""
+case "$server_url" in
+  http://*) pair_args="--allow-insecure-http" ;;
+esac
+
+if [ ! -f "$config" ] && [ -n "$server_url" ] && [ -n "$pair_code" ]; then
+  echo "entrypoint: pairing with $server_url" >&2
+  # shellcheck disable=SC2086
+  overtchat-connector pair --server "$server_url" --pair-code "$pair_code" $pair_args
+fi
+
 if [ ! -f "$config" ]; then
   echo "entrypoint: no connector config at $config" >&2
   echo "entrypoint: set OVERTCHAT_SERVER_URL and OVERTCHAT_PAIR_CODE, or pair manually:" >&2
   echo "entrypoint:   docker compose -f compose.yml -f compose.sidecar.yml run --rm agent overtchat-connector pair --server <url> --pair-code <code> --allow-insecure-http" >&2
   echo "entrypoint:   docker compose -f compose.yml -f compose.sidecar.yml up -d agent" >&2
   exit 1
+fi
+
+if [ -n "$pair_code" ]; then
+  echo "entrypoint: OVERTCHAT_PAIR_CODE is set but already paired; remove it from the environment." >&2
 fi
 
 exec overtchat-connector run
