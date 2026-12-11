@@ -1,0 +1,38 @@
+# Overlay: add the coding-agent sidecar to your OvertChat compose stack.
+# Usage:
+#   docker compose -f compose.yml -f compose.sidecar.yml up -d
+#
+# Only two bind mounts on the sidecar, no volumes:
+#   - your project folder            -> /workspace
+#   - your OpenCode config folder    -> /home/dev/.config/opencode
+# Adjust the host paths below. The config mount also holds the connector
+# pairing token and OpenCode session data (see README).
+services:
+  app:
+    environment:
+      # Required so the connector can pair over a plain-HTTP LAN address.
+      HOST_CONNECTOR_ALLOW_INSECURE_HTTP: "true"
+
+  agent:
+    image: ghcr.io/sagi-cha/overtchat-opencode-sidecar:latest
+    build: .
+    container_name: overtchat-agent
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      # LAN address your OvertChat app is reachable at from other machines.
+      # The connector refuses plain HTTP to non-loopback hosts unless the app
+      # service above sets HOST_CONNECTOR_ALLOW_INSECURE_HTTP=true.
+      OVERTCHAT_SERVER_URL: ${OVERTCHAT_SERVER_URL:-http://192.168.1.10:4718}
+      # One-time pair code from OvertChat: Settings -> Agents -> Pair a connector.
+      # Remove once paired (the entrypoint only pairs when no config exists).
+      OVERTCHAT_PAIR_CODE: ${OVERTCHAT_PAIR_CODE:-}
+      # Provider keys for OpenCode, e.g.:
+      # ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ./workspace:/workspace
+      - ./opencode-config:/home/dev/.config/opencode
+    # Container-side networking is inherited from the base compose file;
+    # the connector only dials out, so no ports are published.
